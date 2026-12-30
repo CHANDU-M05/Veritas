@@ -234,3 +234,31 @@ def test_gemini_retry_delay_deadline_daily_quota_and_503(monkeypatch):
     monkeypatch.setattr(settings, "gemini_model", "gemini-3.8-flash")
     built = build_llm()
     assert isinstance(built, GeminiLLM) and built.model == "gemini-3.8-flash"
+    assert built.fallback_model == "gemini-3.5-flash-lite"
+
+    # 6. 503 on primary falls back cleanly to gemini-3.5-flash-lite
+    def fallback_on_503(n, m, c, cfg):
+        if m == "gemini-3.8-flash":
+            raise RuntimeError("503 UNAVAILABLE")
+        return _resp({"summary": "Fallback 12.5% growth."}, in_tok=30, out_tok=10)
+
+    c_fb, m_fb = _fake_client(fallback_on_503)
+    gem_fb = GeminiLLM(
+        api_key="k",
+        model="gemini-3.8-flash",
+        fallback_model="gemini-3.5-flash-lite",
+        max_retries=0,
+        backoff_seconds=0,
+        client=c_fb,
+    )
+    scoped_fb = ScopedLLMClient(gem_fb)
+    assert "Fallback 12.5%" in scoped_fb.summarize("risk", {"growth": "12.5%"})
+    assert m_fb.calls == 2 and scoped_fb.tokens_used == 40
+
+    # 7. safe_llm_summarize never leaks raw ServerError JSON into user-visible summary
+    from app.services.llm import safe_llm_summarize
+    lims: list[str] = []
+    clean_sum, ok = safe_llm_summarize(gem_long, "risk", {"volatility": "22.1%"}, lims)
+    assert ok is False
+    assert "22.1%" in clean_sum and "ServerError" not in clean_sum and "Deterministic summary" in clean_sum
+    assert len(lims) == 1 and "LLM interpretation unavailable" in lims[0]

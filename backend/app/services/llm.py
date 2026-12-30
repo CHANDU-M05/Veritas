@@ -349,6 +349,7 @@ class GeminiLLM:
         timeout_seconds: int | None = None,
         max_retries: int | None = None,
         backoff_seconds: float = 1.0,
+        fallback_model: str | None = None,
         client: object | None = None,
     ):
         self.api_key = (api_key or "").strip()
@@ -365,6 +366,8 @@ class GeminiLLM:
         self.timeout_seconds = timeout_seconds if timeout_seconds is not None else settings.llm_timeout_seconds
         self.max_retries = max_retries if max_retries is not None else settings.llm_max_retries
         self.backoff_seconds = backoff_seconds
+        fb = (fallback_model or "").strip()
+        self.fallback_model = fb if (fb and fb.startswith("gemini-") and fb != self.model) else None
         self._lock = threading.Lock()
         self.tokens_used = 0
         self.input_tokens = 0
@@ -496,6 +499,40 @@ class GeminiLLM:
         assert last_exc is not None
         low = str(last_exc).lower()
         code = getattr(last_exc, "code", None) or getattr(last_exc, "status_code", None)
+        if self.fallback_model and (code in (429, 503) or any(k in low for k in ("429", "503", "unavailable", "resource_exhausted", "quota"))):
+            try:
+                resp = self._client.models.generate_content(
+                    model=self.fallback_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system,
+                        response_mime_type="application/json",
+                        response_schema=schema,
+                        temperature=0.1,
+                    ),
+                )
+                um = getattr(resp, "usage_metadata", None)
+                in_tok = getattr(um, "prompt_token_count", None) if um is not None else None
+                out_tok = getattr(um, "candidates_token_count", None) if um is not None else None
+                if isinstance(in_tok, int) and isinstance(out_tok, int):
+                    total_in += in_tok
+                    total_out += out_tok
+                    has_known = True
+                    with self._lock:
+                        self.input_tokens += in_tok
+                        self.output_tokens += out_tok
+                        self.tokens_used += in_tok + out_tok
+                else:
+                    has_unknown = True
+                raw_text = (getattr(resp, "text", None) or "").strip()
+                if raw_text:
+                    parsed = schema.model_validate_json(raw_text)
+                    if validator is None or validator(parsed):
+                        ret_in = None if (has_unknown and not has_known) else (total_in if has_known else None)
+                        ret_out = None if (has_unknown and not has_known) else (total_out if has_known else None)
+                        return parsed, ret_in, ret_out
+            except Exception:  # noqa: BLE001 - fall through to original error classification
+                pass
         err_in = total_in if has_known else None
         err_out = total_out if has_known else None
         if code == 429 or "429" in low or "resource_exhausted" in low or "quota" in low:
@@ -559,6 +596,7 @@ def build_llm() -> LLMClient:
             model=settings.gemini_model,
             timeout_seconds=settings.llm_timeout_seconds,
             max_retries=settings.llm_max_retries,
+            fallback_model=settings.gemini_fallback_model,
         )
     if provider == "anthropic":
         if not (settings.llm_api_key or "").strip():
@@ -577,7 +615,7 @@ def safe_llm_summarize(llm: LLMClient, agent: str, facts: dict[str, str], limita
         return llm.summarize(agent, facts), True
     except LLMError as exc:
         limitations.append(f"LLM interpretation unavailable: {exc}")
-        return f"{agent.capitalize()} AI interpretation unavailable: {exc}", False
+        return f"{TemplateLLM().summarize(agent, facts)} (Deterministic summary; AI unavailable.)", False
 
 
 def safe_llm_classify_sentiment(llm: LLMClient, headlines: list[str], limitations: list[str]) -> list[str]:

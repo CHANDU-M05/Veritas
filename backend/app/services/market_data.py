@@ -75,7 +75,7 @@ class YahooProvider:
                 in_cf = cf is not None and col in cf.columns
                 annual.append({
                     "year": int(pd.Timestamp(col).year),
-                    "revenue": row(fin, ["Total Revenue"], col),
+                    "revenue": row(fin, ["Total Revenue", "Operating Revenue"], col),
                     "gross_profit": row(fin, ["Gross Profit"], col),
                     "ebit": row(fin, ["EBIT", "Operating Income"], col),
                     "operating_income": row(fin, ["Operating Income"], col),

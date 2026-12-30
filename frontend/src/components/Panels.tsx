@@ -28,10 +28,12 @@ function AdvisoryMlCard({
   title,
   items,
   note,
+  disclaimer,
 }: {
   title: string;
   items: { label: string; value: string }[];
   note?: string;
+  disclaimer?: string;
 }) {
   if (!items.length) return null;
   return (
@@ -52,7 +54,7 @@ function AdvisoryMlCard({
       </div>
       {note && <p className="mt-2 text-[11px] text-slate-500">{note}</p>}
       <p className="mt-1.5 text-[10px] text-slate-500/90 border-t border-blue-200/50 pt-1.5">
-        Advisory ML signal only — informational context, non-overriding over FACT/CALC metrics, and not investment advice.
+        {disclaimer ?? "Advisory ML signal only — informational context, non-overriding over FACT/CALC metrics, and not investment advice."}
       </p>
     </div>
   );
@@ -351,6 +353,7 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
                 : []),
             ]}
             note={data.model_insights.distress_ml?.reason}
+            disclaimer="M3 Disclosure: Peer Cohort Isolation Forest scores statistical rarity against cached peers alongside deterministic weighted health scores. External bankruptcy ML remains blocked for live equities and does not override FACT/CALC ratios."
           />
         )}
 
@@ -542,6 +545,7 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
               },
             ]}
             note={data.model_insights.regime_classification?.benchmark_ref}
+            disclaimer="M4 Disclosure: Experimental 4-feature causal Ridge ML scenario cone anchored at current holding price (16-equity future volatility ROC-AUC: 66.68%, not an accepted predictive model). Visualization only — not a price forecast."
           />
         )}
 
@@ -712,6 +716,7 @@ export function NewsPanel({ data, limitations }: { data: NewsData; limitations: 
               },
             ]}
             note={data.model_insights.benchmark_ref}
+            disclaimer="M5 Disclosure: Multinomial Naive Bayes + Lexicon headline polarity scoring is advisory and separate from deterministic event extraction. Does not infer unconfirmed corporate actions."
           />
         )}
 
@@ -855,6 +860,7 @@ export function RiskPanel({ data, limitations }: { data: RiskData; limitations: 
               },
             ]}
             note={data.model_insights.credit_default_ml?.benchmark_ref}
+            disclaimer="M6 Disclosure: 20D Window Isolation Forest scores return, volatility, and drawdown windows alongside 95% historical daily tail loss. Does not replace deterministic risk rules or contradiction checks."
           />
         )}
 

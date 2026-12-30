@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api, downloadReport } from "../api/client";
-import MlDisclaimerBanner from "../components/MlDisclaimerBanner";
 import type {
   AgentOutput,
   Claim,
@@ -344,6 +343,9 @@ export default function ResearchPage() {
               )}
             </div>
           )}
+          <p className="mt-3 border-t border-[#282D36] pt-2.5 text-[11px] text-zinc-400">
+            M7 Disclosure: Deterministic LangGraph routing, retries, and verification remain authoritative. Experimental claim-to-agent attribution research is not evidence of independent supervisor routing accuracy.
+          </p>
         </div>
       </div>
 
@@ -590,8 +592,6 @@ export default function ResearchPage() {
               loading={loadingEvolution}
             />
           )}
-
-          <MlDisclaimerBanner />
         </div>
       )}
     </div>
