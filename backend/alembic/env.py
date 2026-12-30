@@ -2,20 +2,24 @@ from alembic import context
 from sqlalchemy import create_engine
 
 from app.core.config import settings
-from app.core.database import Base
+from app.core.database import Base, normalize_database_url
 import app.models  # noqa: F401
 
 target_metadata = Base.metadata
 
 
+def _migration_url() -> str:
+    return normalize_database_url(settings.database_url_unpooled or settings.database_url)
+
+
 def run_migrations_offline():
-    context.configure(url=settings.database_url, target_metadata=target_metadata, literal_binds=True)
+    context.configure(url=_migration_url(), target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online():
-    engine = create_engine(settings.database_url)
+    engine = create_engine(_migration_url())
     with engine.connect() as conn:
         context.configure(connection=conn, target_metadata=target_metadata)
         with context.begin_transaction():
