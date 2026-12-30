@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://veritas-api-opo8.onrender.com/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
